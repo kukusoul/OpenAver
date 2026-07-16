@@ -150,8 +150,8 @@ def test_continued_row_tags_follow_db_not_nfo(tmp_path, monkeypatch, tags, concu
     new_uri = to_file_uri(str(_replace(old)))
     if concurrent:
         original = VideoScanner.scan_file
-        def scan(self, path, base_path=None):
-            info = original(self, path, base_path)
+        def scan(self, path, base_path=None, nfo_path=None):
+            info = original(self, path, base_path, nfo_path)
             assert repo.update_user_tags(new_uri, before + ['concurrent'])
             return info
         monkeypatch.setattr(VideoScanner, 'scan_file', scan)

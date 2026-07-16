@@ -203,3 +203,49 @@ def test_resolve_works_bulk():
     idx = version_containing(work, rows[1].path)
     assert rows[1].path in [m.path for m in work.versions[idx].members]
     assert version_containing(work, targets[-1]) is None
+
+
+# ── 共用 NFO＝同作品（版本分組的第二把鑰匙） ─────────────────────────────
+
+def _nv(fs_path: str, number=None, nfo=None) -> Video:
+    # 掃描配到 NFO 的列，nfo_mtime 也一併來自那份 NFO
+    return Video(path=_uri(fs_path), number=number, nfo_path=_uri(nfo) if nfo else "", nfo_mtime=1.0 if nfo else 0.0)
+
+
+def _names(work):
+    return sorted(m.path.rsplit("/", 1)[-1] for v in work.versions for m in v.members)
+
+
+def test_shared_nfo_makes_one_work_with_separate_versions():
+    """番號不同／解析不出來，但掃描配到同一份 NFO → 同一部作品的多個版本（不併成一個版本）。"""
+    rows = [
+        _nv("/media/a/first.mp4", number="ABC-123", nfo="/media/a/ABC-123.nfo"),
+        _nv("/media/a/second.mkv", number="", nfo="/media/a/ABC-123.nfo"),
+        _nv("/media/a/other.mp4", number="XYZ-999"),
+    ]
+    works = group_works(rows, _fs)
+    assert [_names(w) for w in works] == [["first.mp4", "second.mkv"], ["other.mp4"]]
+    assert len(works[0].versions) == 2
+    assert all(len(v.members) == 1 for v in works[0].versions)
+    assert works[0].data_source is not None
+
+
+def test_shared_nfo_unions_with_number_key_in_any_order():
+    """兩把鑰匙各自已開桶時要併成一桶：無番號＋NFO 先出現，同番號無 NFO 的版本晚到也要進同一部。"""
+    rows = [
+        _nv("/media/a/loose.mp4", number="", nfo="/media/a/ABC-123.nfo"),
+        _nv("/media/a/ABC-123-C.mp4", number="ABC-123"),
+        _nv("/media/a/ABC-123.mp4", number="ABC-123", nfo="/media/a/ABC-123.nfo"),
+        _nv("/media/a/ABC-123-4K.mkv", number="ABC-123"),
+    ]
+    works = group_works(rows, _fs)
+    assert len(works) == 1
+    assert _names(works[0]) == ["ABC-123-4K.mkv", "ABC-123-C.mp4", "ABC-123.mp4", "loose.mp4"]
+
+
+def test_different_nfo_and_number_stay_separate():
+    rows = [
+        _nv("/media/a/ABC-123.mp4", number="ABC-123", nfo="/media/a/ABC-123.nfo"),
+        _nv("/media/a/XYZ-999.mp4", number="XYZ-999", nfo="/media/a/XYZ-999.nfo"),
+    ]
+    assert [_names(w) for w in group_works(rows, _fs)] == [["ABC-123.mp4"], ["XYZ-999.mp4"]]

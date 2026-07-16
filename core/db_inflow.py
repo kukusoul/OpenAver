@@ -10,7 +10,7 @@ from pathlib import Path
 
 from core.config import load_config, get_gallery_source_paths
 from core.database import Video, VideoRepository
-from core.gallery_scanner import VideoScanner
+from core.gallery_scanner import VideoScanner, locate_sidecar_nfo
 from core.logger import get_logger
 from core.nfo_stat import NFO_MTIME_ON_UPSERT, nfo_mtime_or_none
 from core.path_utils import to_file_uri
@@ -103,7 +103,7 @@ def try_inflow_upsert(
         # 或 NFO 被手動刪除）維持 0，誠實回報無 NFO。stat() 失敗保卡不拋例外。
         _NFO_MTIME_POLICY = NFO_MTIME_ON_UPSERT
         try:
-            nfo_path = Path(target_file_path).with_suffix('.nfo')
+            nfo_path = locate_sidecar_nfo(Path(target_file_path))  # 與 scan_file 同一套定位（nfo_format 可讓 NFO 不跟影片同名）
             if nfo_path.exists():
                 video.nfo_mtime = nfo_mtime_or_none(nfo_path, on_error=_reraise_stat_error)
         except OSError:

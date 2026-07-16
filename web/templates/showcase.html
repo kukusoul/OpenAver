@@ -707,6 +707,7 @@
                                 <span class="cover-badge" x-text="formatPartLabel(video.part_tokens)"></span>
                             </div>
                         </template>
+                        <div class="media-count-badge" x-show="cardVersionCount(video) > 1" x-text="cardVersionCount(video) + ' ' + t('showcase.unit.videos')"></div>
                         <div class="av-card-preview-overlay">
                             <button class="btn-glass-circle"
                                     @click.stop="playVideo(video.path)"

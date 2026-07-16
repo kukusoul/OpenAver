@@ -9,7 +9,7 @@ from core import thumbnail_cache
 from core.cover_signature import read_cover_signature
 from core.database import Video
 from core.focal_trigger import schedule_focal_after_cover_write
-from core.gallery_scanner import VideoScanner, is_nas_system_dir_name, is_scannable_video
+from core.gallery_scanner import VideoScanner, is_nas_system_dir_name, is_scannable_video, locate_sidecar_nfo
 from core.logger import get_logger
 from core.media_probe_trigger import maybe_submit_media_probe
 from core.nfo_stat import nfo_mtime_or_none
@@ -164,7 +164,7 @@ def repath_video(repo, row, typed, confirm_name_change, config, path_mappings):
     scanner = VideoScanner(path_mappings=path_mappings, nfo_title_format=config.get('scraper', {}).get('nfo_title_format', '[{num}]{title}'))
     video = Video.from_video_info(scanner.scan_file(fs_path))
     video.mtime = file_stat.st_mtime
-    video.nfo_mtime = nfo_mtime_or_none(Path(fs_path).with_suffix('.nfo')) or 0
+    video.nfo_mtime = nfo_mtime_or_none(locate_sidecar_nfo(Path(fs_path))) or 0
     video.path = new_uri
     video.user_tags = []
     repo.repath(row.path, new_uri, video)

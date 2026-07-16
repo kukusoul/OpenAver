@@ -129,6 +129,7 @@ def _serialize_video(v, path_mappings: dict, enabled: bool = False, probe=None, 
 
     return {
         "path": v.path,                                          # file:/// URI（開啟影片用）
+        "nfo_path": v.nfo_path or '',                            # 掃描配到的 NFO（file:/// URI）；空值＝沒有 NFO
         "title": v.title,
         "original_title": v.original_title,
         "actresses": ','.join(v.actresses) if v.actresses else '',  # 逗號分隔字串
@@ -148,7 +149,7 @@ def _serialize_video(v, path_mappings: dict, enabled: bool = False, probe=None, 
         "user_tags": v.user_tags or [],              # list[str]，空時回空 list
         "user_rating": v.user_rating or 0,            # 精選標記（spec-123）；無條件輸出，未精選為 0（FE-ALPINE-06）
         "has_cover": bool(v.cover_path),             # DB 初判（不做 IO）
-        "has_nfo": (v.nfo_mtime or 0) > 0,          # 對齊 41a nfo_mtime 寫入契約，防禦 NULL
+        "has_nfo": bool(v.nfo_path) or (v.nfo_mtime or 0) > 0,  # 對齊 41a nfo_mtime 寫入契約，防禦 NULL；nfo_path＝掃描配到的 NFO（可與影片不同名）
         "needs_translate": _needs_translate(v.title, v.original_title, v.nfo_mtime, v.number or ''),  # 無條件輸出（FE-ALPINE-06）
         "auto_focal": v.auto_focal,                  # canonical "x,y" 4dp 字串或 ''（98b：前端 focalObjectPosition 消費）
         "crop_mode": v.crop_mode,                    # 'auto' | 'default'（98b：default 退 baseline 右裁）

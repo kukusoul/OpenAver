@@ -37,7 +37,22 @@ def _key_for(fs_path: str, number: Optional[str]) -> Tuple[str, ...]:
 
 
 def _has_data(group: VideoGroup[T]) -> bool:
+    # 只看 nfo_mtime：掃描／單筆刷新／改路徑／入庫都用「配到的那份 NFO」算 nfo_mtime
+    # （gallery_scanner.locate_sidecar_nfo），NFO 刪掉後 nfo_path 可能還留著舊值，不能拿來當「有資料」。
     return (getattr(group.members[0], "nfo_mtime", 0) or 0) > 0
+
+
+def _nfo_of(row: T) -> str:
+    return (getattr(row, "nfo_path", "") or "").strip()
+
+
+def _shared_nfo(group: VideoGroup[T]) -> str:
+    """這個版本掃描時配到的 NFO（`nfo_format` 讓 NFO 可以不跟影片同名）；沒有回空字串。"""
+    for member in group.members:
+        nfo = _nfo_of(member)
+        if nfo:
+            return nfo
+    return ""
 
 
 def _default_rank_key(
@@ -88,14 +103,40 @@ def group_works(
     def cached_fs_path_of(row: T) -> str:
         return cached[id(row)]
 
+    # 同一部作品＝「同資料夾＋同番號」或「共用同一個 NFO」（第二把鑰匙）。
+    # 共用 NFO 的檔案在這一層收成同作品的多個「版本」，不在分集層併成一個版本——
+    # 各版本保有自己的大小／規格，移除時也只移除那一版。
     buckets: Dict[Tuple[str, ...], List[VideoGroup[T]]] = {}
     order: List[Tuple[str, ...]] = []
+    alias: Dict[Tuple[str, ...], Tuple[str, ...]] = {}
+    nfo_owner: Dict[str, Tuple[str, ...]] = {}
+
+    def resolve(key: Tuple[str, ...]) -> Tuple[str, ...]:
+        while key in alias:
+            key = alias[key]
+        return key
+
     for group in group_rows(rows, cached_fs_path_of):
-        work_key_value = work_key(group, cached_fs_path_of)
-        if work_key_value not in buckets:
-            buckets[work_key_value] = []
-            order.append(work_key_value)
-        buckets[work_key_value].append(group)
+        key = resolve(work_key(group, cached_fs_path_of))
+        nfo = _shared_nfo(group)
+        if nfo:
+            owner = nfo_owner.get(nfo)
+            owner = resolve(owner) if owner is not None else None
+            if owner is None:
+                nfo_owner[nfo] = key
+            elif owner != key and key in buckets:
+                # 兩把鑰匙各自已有桶 → 併進先出現的那個，保住牆上順序
+                keep, drop = (owner, key) if order.index(owner) < order.index(key) else (key, owner)
+                buckets[keep].extend(buckets.pop(drop))
+                order.remove(drop)
+                alias[drop] = keep
+                key = keep
+            else:
+                key = owner
+        if key not in buckets:
+            buckets[key] = []
+            order.append(key)
+        buckets[key].append(group)
     return [_build_work(buckets[k], cached_fs_path_of, tier_of) for k in order]
 
 

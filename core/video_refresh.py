@@ -5,7 +5,7 @@ from typing import NamedTuple
 from core import media_probe, thumbnail_cache
 from core.cover_signature import apply_cover_change, cover_changed, read_cover_signature
 from core.database import Video
-from core.gallery_scanner import VideoScanner
+from core.gallery_scanner import VideoScanner, locate_sidecar_nfo
 from core.media_probe_force import probe_now
 from core.nfo_stat import nfo_mtime_or_none
 from core.path_utils import uri_to_local_fs_path
@@ -83,7 +83,7 @@ def refresh_one(repo, video, config, path_mappings):
     if kind != 'ok':
         return {"success": False, "error": "not_found" if kind == 'absent' else "unreachable"}
     scanner = VideoScanner(path_mappings=path_mappings, nfo_title_format=config.get('scraper', {}).get('nfo_title_format', '[{num}]{title}'))
-    nfo_path = Path(fs_path).with_suffix('.nfo')
+    nfo_path = locate_sidecar_nfo(Path(fs_path))  # 與 scan_file 同一套定位（NFO 可與影片不同名）
     nfo_kind, _ = stat_kind(nfo_path)
     if nfo_kind == 'unreadable' or (nfo_kind == 'ok' and scanner.parse_nfo(str(nfo_path)) is None):
         return {"success": False, "error": "nfo_unreadable"}
@@ -91,7 +91,7 @@ def refresh_one(repo, video, config, path_mappings):
     refreshed.path = video.path
     refreshed.mtime = st.st_mtime
     refreshed.size_bytes = st.st_size
-    refreshed.nfo_mtime = nfo_mtime_or_none(Path(fs_path).with_suffix('.nfo')) or 0.0
+    refreshed.nfo_mtime = nfo_mtime_or_none(nfo_path) or 0.0
     video = refreshed
     changed = _commit_refreshed_video(repo, video, config, path_mappings)
     if not media_probe.is_available():

@@ -192,12 +192,14 @@ class TestAC4BaselineFixtureComparison:
                 f"單檔片 {path} 的 has_plot 在 baseline fixture 情境下必為 false，"
                 f"實際 {actual_v['has_plot']!r}"
             )
+            # nfo_path：掃描配到的 NFO（nfo_format 可讓 NFO 不跟影片同名），不影響既有欄位的值。
             extra_keys = (
                 set(actual_v.keys()) - set(expected_v.keys())
                 - {
                     "part_tokens", "user_rating", "needs_translate", "has_plot", "src",
                     "resolution_tier", "media_width", "media_height", "media_codec",
                     "media_duration_min", "source_duration", "versions", "borrowed_from", "tags_display",
+                    "nfo_path",
                 }
             )
             assert not extra_keys, f"多出非預期 key: {extra_keys}（path={path}）"

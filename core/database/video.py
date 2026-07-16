@@ -38,6 +38,7 @@ class Video:
     duration: Optional[int] = None
     size_bytes: int = 0
     cover_path: str = ""
+    nfo_path: str = ""
     output_dir: str = ''
     release_date: str = ""
     mtime: float = 0.0
@@ -88,6 +89,7 @@ class Video:
             duration=info.duration,
             size_bytes=info.size,
             cover_path=info.img,
+            nfo_path=getattr(info, 'nfo_path', '') or '',
             release_date=info.date,
             mtime=mtime_unix,
             nfo_mtime=0.0,  # VideoInfo 沒有直接的 nfo_mtime
@@ -1029,9 +1031,10 @@ class VideoRepository:
         cursor = conn.cursor()
 
         try:
-            cursor.execute("SELECT path, number, maker, release_date, tags, mtime, nfo_mtime FROM videos ORDER BY id")
+            # nfo_path：版本分組的第二把鑰匙（共用同一個 NFO＝同作品），少了它這條路的分組會跟片庫牆不一致
+            cursor.execute("SELECT path, number, maker, release_date, tags, mtime, nfo_mtime, nfo_path FROM videos ORDER BY id")
             rows = []
-            for path, number, maker, release_date, tags_raw, mtime, nfo_mtime in cursor.fetchall():
+            for path, number, maker, release_date, tags_raw, mtime, nfo_mtime, nfo_path in cursor.fetchall():
                 try:
                     tags = json.loads(tags_raw) if tags_raw else []
                 except (TypeError, json.JSONDecodeError):
@@ -1042,6 +1045,7 @@ class VideoRepository:
                     path=path, number=number, maker=maker, release_date=release_date,
                     tags=tags, mtime=mtime if mtime is not None else 0.0,
                     nfo_mtime=nfo_mtime if nfo_mtime is not None else 0.0,
+                    nfo_path=nfo_path or '',
                 ))
             return rows
         finally:
@@ -1082,6 +1086,18 @@ class VideoRepository:
                         pass
                 result[path] = (mtime, nfo_mtime, sample_count, size_bytes)
             return result
+        finally:
+            conn.close()
+
+    def get_nfo_path_index(self) -> dict:
+        """取得 {path: nfo_path} 索引，用於增量掃描補齊 NFO 分組 key。"""
+        conn = self._get_connection()
+        cursor = conn.cursor()
+
+        try:
+            cursor.execute("SELECT path, nfo_path FROM videos")
+            rows = cursor.fetchall()
+            return {row[0]: row[1] or '' for row in rows}
         finally:
             conn.close()
 
@@ -1551,17 +1567,17 @@ class VideoRepository:
     def get_plot_unknown_rows(self) -> List[Video]:
         """回填候選：has_plot IS NULL 且 nfo_mtime > 0（CD-187b-3）。
 
-        回輕量 Video（只填 path / output_dir / nfo_mtime），供 locate_video_nfo 使用。
+        回輕量 Video（只填 path / output_dir / nfo_mtime / nfo_path），供 locate_video_nfo 使用。
         """
         conn = self._get_connection()
         cursor = conn.cursor()
         try:
             cursor.execute(
-                "SELECT path, output_dir, nfo_mtime FROM videos "
+                "SELECT path, output_dir, nfo_mtime, nfo_path FROM videos "
                 "WHERE has_plot IS NULL AND nfo_mtime > 0"
             )
             return [
-                Video(path=row[0], output_dir=row[1] or "", nfo_mtime=row[2] or 0.0)
+                Video(path=row[0], output_dir=row[1] or "", nfo_mtime=row[2] or 0.0, nfo_path=row[3] or "")
                 for row in cursor.fetchall()
             ]
         finally:

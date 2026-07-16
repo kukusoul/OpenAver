@@ -180,7 +180,10 @@ def test_repath_stored_uri_equals_scanner_uri(env, monkeypatch):
 
 
 def test_repath_name_change_needs_confirm(env, monkeypatch):
-    target = env['lib'] / 'OTHER-001.mkv'; target.write_bytes(b'new')
+    # 放到沒有 NFO 的子資料夾：同資料夾只有一份 NFO 時，掃描會把它配給夾內所有影片
+    # （gallery_scanner.locate_sidecar_nfo），那不是這條測試要守的「舊列的資料不跟著走」。
+    (env['lib'] / 'other').mkdir()
+    target = env['lib'] / 'other' / 'OTHER-001.mkv'; target.write_bytes(b'new')
     monkeypatch.setattr('core.video_repath.maybe_submit_media_probe', Mock())
     before = env['repo'].get_by_path(env['uri'])
     with sqlite3.connect(env['db']) as conn:

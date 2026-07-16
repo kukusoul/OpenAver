@@ -708,6 +708,11 @@ export function stateBase() {
         formatPartLabel,
         singleActorAge,
 
+        // 牆上卡片右上角的數量標章：這部作品有幾個版本（單版本回 1，標章不顯示）
+        cardVersionCount(video) {
+            return versionsOf(video).length;
+        },
+
         // 格式化檔案大小（bytes → GB/MB）
         formatSize(bytes) {
             if (!bytes || bytes === 0) return window.t('showcase.grid.unknown_size');

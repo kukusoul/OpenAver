@@ -856,7 +856,8 @@ def enrich_single(  # ranker-invalidate-ok: (no literal SQL here; corpus writes 
         # db-ns-ok: fs_path_for_db passed through to _db_upsert's internal primitive sink
         _db_upsert(repo, number, fs_path_for_db, meta, local_cover_path=local_cover,
                    nfo_mtime=nfo_mtime, written_uris=extrafanart_res.uris,
-                   path_mappings=path_mappings, has_plot=has_plot, stamp_attempt=not _write_failures)
+                   path_mappings=path_mappings, has_plot=has_plot, stamp_attempt=not _write_failures,
+                   local_nfo_path=_resolve_sidecar_path(fs_path, number if sidecar_number is None else sidecar_number, ".nfo"))
 
         # 重刮 focal trigger（TASK-98b-T2 + 99a-T1b CD-4）：只在「實際寫入新封面內容」
         # （cover_written=True）時才作廢舊手動焦點、再排新的背景偵測；reset 必須在
@@ -972,6 +973,7 @@ def _db_upsert(
     path_mappings: dict = None,
     has_plot: Optional[bool] = None,
     stamp_attempt: bool = True,
+    local_nfo_path: str = "",
 ) -> None:
     """更新 DB 記錄。fs_path 為 DB key 專用（不做反解），必須是「DB 儲存命名空間」的 FS 路徑。
 
@@ -1013,6 +1015,12 @@ def _db_upsert(
         if has_plot is None:
             has_plot = existing.has_plot if existing else None
 
+        # nfo_path（版本分組／NFO 定位用）：這次有寫出／讀到 sidecar NFO 就記它，否則沿用 DB 既有值；
+        # upsert 是整欄覆寫，不帶就會把掃描配好的 nfo_path 洗成空字串。
+        nfo_uri = existing.nfo_path if existing else ""
+        if local_nfo_path and nfo_mtime:
+            nfo_uri = to_file_uri(local_nfo_path, path_mappings)
+
         video = Video(
             path=path_uri,
             number=number,
@@ -1032,6 +1040,7 @@ def _db_upsert(
             release_date=meta.get("release_date", ""),
             mtime=(existing.mtime if existing else 0.0) or 0.0,
             nfo_mtime=nfo_mtime,
+            nfo_path=nfo_uri,
             output_dir=preserved_output_dir,
             scrape_attempted_at=time.time() if stamp_attempt else 0.0,
             has_plot=has_plot,

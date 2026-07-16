@@ -1998,6 +1998,22 @@ body.sidebar-collapsed .showcase-footer {
 }
 .av-card-preview:hover .cover-badges-part { opacity: 0; }
 
+/* 牆上卡片右上角：這部作品的版本數（多於一個才顯示）。版本本身在燈箱的版本膠囊切換。 */
+.media-count-badge {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    z-index: 2;
+    padding: 0.15rem 0.45rem;
+    border: 1px solid var(--stroke-subtle);
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    color: var(--text-primary);
+    font-size: 0.6875rem;
+    line-height: 1.2;
+    pointer-events: none;
+}
+
 /* 121d-T2: 燈箱標籤整組下移，讓開常駐的魔法棒。只覆寫 top，其餘繼承 base。
    207a-T8 加寬（8px → 16px，spec-207a §7-1）。
    為什麼是兩個值：魔法棒 `.lightbox-similar-btn` 相對 `.lightbox-content` 的 padding box

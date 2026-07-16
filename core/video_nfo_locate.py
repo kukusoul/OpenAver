@@ -37,8 +37,17 @@ def locate_readonly_nfo(video, path_mappings: dict, output_uri: str):
 
 
 def locate_video_nfo(video, config: dict, path_mappings: dict):
-    """回 (nfo_path, err)：唯讀來源取輸出夾那份，一般來源取影片旁同名 .nfo。"""
+    """回 (nfo_path, err)：唯讀來源取輸出夾那份，一般來源取影片旁同名 .nfo，沒有同名時取掃描記下的 nfo_path。"""
     owning = resolve_owning_output_root(video.path, config)
     if owning is not None:
         return locate_readonly_nfo(video, path_mappings, owning[2])
-    return str(Path(uri_to_local_fs_path(video.path, path_mappings)).with_suffix(".nfo")), None
+    same = Path(uri_to_local_fs_path(video.path, path_mappings)).with_suffix(".nfo")
+    recorded = (getattr(video, "nfo_path", "") or "").strip()
+    if recorded and not os.path.lexists(same):
+        # 掃描配到的那份（`nfo_format` 讓 NFO 可以不跟影片同名）；同名那份存在時仍以同名為準，
+        # 與 gallery_scanner.locate_sidecar_nfo 的「同名優先」一致。
+        try:
+            return uri_to_local_fs_path(recorded, path_mappings), None
+        except ValueError:
+            pass
+    return str(same), None

@@ -112,6 +112,8 @@ class TestShowcaseResponseShape:
             "part_tokens", "needs_translate", "has_plot", "src",
             "resolution_tier", "media_width", "media_height", "media_codec",
             "media_duration_min", "source_duration", "versions", "borrowed_from", "tags_display",
+            # 掃描配到的 NFO（nfo_format 可讓 NFO 不跟影片同名；版本分組的第二把鑰匙）
+            "nfo_path",
         }
         video_dir = tmp_path / "videos"
         video_dir.mkdir()

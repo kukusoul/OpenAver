@@ -186,3 +186,27 @@ def test_blocked_cases_write_nothing(tmp_path, monkeypatch):
         assert read_edit_view(repo, row, config, {})['reason'] == reason
         assert _edit(repo, uri, config, 'series', {'value': 'New'})['error'] == reason
         assert _snapshot(mp4.parent) == before and repo.get_by_path(uri) == row
+
+
+def test_edit_follows_nfo_named_by_number(tmp_path):
+    """NFO 依番號命名（nfo_format={num}，與影片不同名）：欄位編輯寫進掃描配到的那份，不另生同名 NFO。"""
+    folder = tmp_path / 'source'
+    folder.mkdir()
+    mp4 = folder / 'miaa456 uncut.mp4'
+    mp4.write_bytes(b'video')
+    nfo = folder / 'MIAA-456.nfo'
+    nfo.write_text('<movie><title>Old</title><num>MIAA-456</num></movie>')
+    db = tmp_path / 'db.sqlite'
+    init_db(db)
+    repo = VideoRepository(db)
+    video = Video.from_video_info(VideoScanner().scan_file(str(mp4)))
+    video.nfo_mtime = nfo.stat().st_mtime
+    repo.upsert(video)
+    uri = to_file_uri(str(mp4))
+    config = {'gallery': {'directories': [{'path': str(folder), 'readonly': False, 'output_path': ''}], 'path_mappings': {}}, 'scraper': {'nfo_title_format': '[{num}]{title}'}}
+    assert repo.get_by_path(uri).nfo_path == to_file_uri(str(nfo))
+    assert read_edit_view(repo, repo.get_by_path(uri), config, {})['state'] == 'ok'
+    result = _edit(repo, uri, config, 'series', {'value': 'Series'})
+    assert result['success'] and result['nfo_updated']
+    assert b'Series' in nfo.read_bytes()
+    assert not mp4.with_suffix('.nfo').exists()
