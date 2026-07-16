@@ -24,7 +24,7 @@ from core.cover_attributes import effective_tags, existing_marker_kinds, filenam
 from core.nfo_read import nfo_merged_tags
 from core.nfo_utils import sanitize_nfo_bytes, strip_illegal_xml_chars
 from core.plot_nfo import resolve_plot_pair
-from core.video_extensions import DEFAULT_VIDEO_EXTENSIONS
+from core.video_extensions import DEFAULT_VIDEO_EXTENSIONS, is_apple_double
 from core.cover_layout import resolve_cover_target, same_target_verdict
 from core.image_codec import decode_image_payload, looks_like_image
 from core.image_host_policy import codec_for_host
@@ -533,7 +533,8 @@ def format_string(template: str, data: Dict[str, Any], use_fallback: bool = Fals
     - {year}: 年份
     - {month}: 月份（2位）
     - {day}: 日（2位）
-    - {suffix}: 版本後綴（Fix-1）
+    - {suffix}: 版本後綴
+    - {original}: 原始檔名（不含副檔名）
 
     Args:
         use_fallback: True 時空值使用 FALLBACKS（僅資料夾層級傳 True）。
@@ -569,8 +570,11 @@ def format_string(template: str, data: Dict[str, Any], use_fallback: bool = Fals
     result = result.replace('{month}', date[5:7] if len(date) >= 7 else fb.get('month', ''))
     result = result.replace('{day}',   date[8:10] if len(date) >= 10 else fb.get('day', ''))
 
-    # 後綴（Fix-1，空值就是空字串，不需 fallback）
+    # 後綴（空值就是空字串，不需 fallback）
     result = result.replace('{suffix}', data.get('suffix', ''))
+
+    # 原始檔名（不含副檔名）
+    result = result.replace('{original}', data.get('original', ''))
 
     return sanitize_filename(result.strip())
 
@@ -1304,8 +1308,34 @@ def _same_stem_others(target_dir: str, stem: str, file_path: str) -> List[str]:
     return others
 
 
-def _claim_target(file_path: str, target_dir: str, target_path: str, original_filename: str, original_ext: str, assemble: Callable[[str], str]) -> Tuple[str, str, str]:
-    """佔位＋撞名重試；回 (state, filename_base, target_path)。"""
+def _serves_other_video(nfo_path: str, target_dir: str, own_video: str) -> bool:
+    """這份 NFO 是不是已經在替夾內「別支」影片提供資料。
+
+    與 gallery_scanner.locate_sidecar_nfo 同一把尺：影片與 NFO 同名，或夾內只有這一份 NFO
+    （那它就是夾內所有影片共用的那份）。列不出資料夾時回 True（寧可不覆寫）。
+    """
+    nfo_stem = os.path.splitext(os.path.basename(nfo_path))[0].casefold()
+    video_stems, nfo_count = set(), 0
+    try:
+        for entry in os.scandir(target_dir):
+            if is_apple_double(entry.name) or not entry.is_file():
+                continue
+            stem, ext = os.path.splitext(entry.name)
+            if ext.lower() == '.nfo':
+                nfo_count += 1
+            elif ext.lower() in DEFAULT_VIDEO_EXTENSIONS and os.path.join(target_dir, entry.name) != own_video:
+                video_stems.add(stem.casefold())
+    except OSError:
+        return True
+    return bool(video_stems) and (nfo_count == 1 or nfo_stem in video_stems)
+
+
+def _claim_target(file_path: str, target_dir: str, target_path: str, original_filename: str, original_ext: str, assemble: Callable[[str], str], shared_nfo: Optional[str] = None) -> Tuple[str, str, str]:
+    """佔位＋撞名重試；回 (state, filename_base, target_path)。
+
+    shared_nfo：off 模式依 `nfo_format` 命名的那份 NFO（可與影片不同名）；既有版本沒有
+    同名 NFO 時，用它判斷既有版本的標記種類。
+    """
     filename_base = os.path.splitext(os.path.basename(target_path))[0]
     try:
         fd = os.open(target_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
@@ -1316,6 +1346,8 @@ def _claim_target(file_path: str, target_dir: str, target_path: str, original_fi
         return ('claimed', filename_base, target_path)
     new_kinds = filename_marker_kinds(original_filename)
     nfo_tags = _read_nfo_tags(os.path.splitext(target_path)[0] + '.nfo')
+    if not nfo_tags and shared_nfo:
+        nfo_tags = _read_nfo_tags(shared_nfo)
     existing_kinds = existing_marker_kinds(os.path.basename(target_path), nfo_tags)
     if new_kinds == existing_kinds:
         return ('duplicate', filename_base, target_path)
@@ -1471,6 +1503,7 @@ def organize_file(  # noqa: C901 — 整理主流程；Phase 2（110b）會在�
         'actors': actors,
         'maker': metadata.get('maker', ''),
         'date': metadata.get('date', ''),
+        'original': os.path.splitext(original_filename)[0],
     }
 
     # 偵測版本後綴；外部模式過濾掉多段 token 避免 {suffix}+part_tail 雙寫（CD-72b-T5）
@@ -1571,6 +1604,10 @@ def organize_file(  # noqa: C901 — 整理主流程；Phase 2（110b）會在�
                 return result
             result['new_folder'] = target_dir
 
+        # off 模式的 NFO 依 nfo_format 命名（預設番號），同作品的多個版本共用同一份
+        shared_nfo = (os.path.join(target_dir, format_string(config.get('nfo_format', '{num}'), format_data) + '.nfo')
+                      if ext_mode == 'off' else None)
+
         # 移動並重命名檔案
         moved_video = False
         if file_path != target_path:
@@ -1580,7 +1617,8 @@ def organize_file(  # noqa: C901 — 整理主流程；Phase 2（110b）會在�
                 return result
             state, filename_base, target_path = _claim_target(
                 file_path, target_dir, target_path, original_filename, original_ext,
-                lambda version_tail: _assemble_filename_base(format_data, filename_template, max_chars, original_ext, vr_tail, part_tail, version_tail))
+                lambda version_tail: _assemble_filename_base(format_data, filename_template, max_chars, original_ext, vr_tail, part_tail, version_tail),
+                shared_nfo=shared_nfo)
             if state == 'duplicate':
                 result['success'] = False
                 result['duplicate'] = True
@@ -1609,8 +1647,23 @@ def organize_file(  # noqa: C901 — 整理主流程；Phase 2（110b）會在�
 
         result['new_filename'] = target_path
 
-        cover_path = _acquire_cover(
-            os.path.join(target_dir, filename_base), ext_mode, metadata, uploaded_cover)
+        # 再放進來一個版本（檔案是搬進來的，而共用的那份 NFO 已經在替夾內別支影片提供資料）
+        # → 沿用既有的 NFO／封面，不覆寫：既有 NFO 可能帶使用者手改的欄位與自訂標籤。
+        # 原地重新整理（檔案沒搬）照舊覆寫。
+        keep_shared = bool(
+            moved_video and shared_nfo and os.path.exists(shared_nfo)
+            and _serves_other_video(shared_nfo, target_dir, target_path))
+
+        # 封面檔名：off 模式使用 cover_format；外部管理器模式跟隨影片命名——
+        # {stem}-poster/-fanart 與 {stem}.nfo 的關聯全靠 stem 對齊，不可改名
+        cover_base = (format_string(config.get('cover_format', '{num}'), format_data)
+                      if ext_mode == 'off' else filename_base)
+        existing_cover = resolve_cover_target(os.path.join(target_dir, cover_base), ext_mode) if keep_shared else ''
+        if existing_cover and os.path.exists(existing_cover):
+            cover_path = existing_cover
+        else:
+            cover_path = _acquire_cover(
+                os.path.join(target_dir, cover_base), ext_mode, metadata, uploaded_cover)
         if cover_path:
             result['cover_path'] = cover_path
 
@@ -1651,12 +1704,17 @@ def organize_file(  # noqa: C901 — 整理主流程；Phase 2（110b）會在�
                 except Exception as e:
                     logger.warning(f"extrafanart 目錄建立失敗: {e}")
 
-        # 生成 NFO（檔名跟隨影片命名）
-        nfo_path = os.path.join(target_dir, filename_base + '.nfo')
+        # 生成 NFO（off 模式使用 nfo_format；外部管理器模式跟隨影片命名——
+        # Kodi/Jellyfin 以 {stem}.nfo 關聯 metadata，不可改名）
+        nfo_base = (format_string(config.get('nfo_format', '{num}'), format_data)
+                    if ext_mode == 'off' else filename_base)
+        nfo_path = os.path.join(target_dir, nfo_base + '.nfo')
         tags = metadata.get('tags', [])
         user_tags = metadata.get('user_tags', [])
         plot, original_plot = resolve_plot_pair(metadata.get('_summary'), metadata.get('translated_summary'))
-        if generate_nfo(
+        if keep_shared:
+            result['nfo_path'] = nfo_path
+        elif generate_nfo(
             number=number,
             title=title,
             original_title=original_title,  # 日文原始標題

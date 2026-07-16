@@ -54,16 +54,50 @@ def _golden_run(tmp_path, external_manager, with_suffix, with_part):
     return (new_name, nfo_name, cover_name)
 
 
-GOLDEN = {  # golden 取自 HEAD 9918c607、T5 改動前
-    ("off", True, True): ("[ABF-348][maker] title-cd1-4k.mp4", "[ABF-348][maker] title-cd1-4k.nfo", "[ABF-348][maker] title-cd1-4k.jpg"),
-    ("off", True, False): ("[ABF-348][maker] title-4k.mp4", "[ABF-348][maker] title-4k.nfo", "[ABF-348][maker] title-4k.jpg"),
-    ("off", False, True): ("[ABF-348][maker] title.mp4", "[ABF-348][maker] title.nfo", "[ABF-348][maker] title.jpg"),
-    ("off", False, False): ("[ABF-348][maker] title.mp4", "[ABF-348][maker] title.nfo", "[ABF-348][maker] title.jpg"),
+GOLDEN = {  # 影片檔名 golden 取自 HEAD 9918c607、T5 改動前；off 模式的 NFO／封面依 nfo_format／cover_format 預設 {num} 命名
+    ("off", True, True): ("[ABF-348][maker] title-cd1-4k.mp4", "ABF-348.nfo", "ABF-348.jpg"),
+    ("off", True, False): ("[ABF-348][maker] title-4k.mp4", "ABF-348.nfo", "ABF-348.jpg"),
+    ("off", False, True): ("[ABF-348][maker] title.mp4", "ABF-348.nfo", "ABF-348.jpg"),
+    ("off", False, False): ("[ABF-348][maker] title.mp4", "ABF-348.nfo", "ABF-348.jpg"),
     ("jellyfin", True, True): ("[ABF-348][maker] title-4k-cd1.mp4", "[ABF-348][maker] title-4k-cd1.nfo", None),
     ("jellyfin", True, False): ("[ABF-348][maker] title-4k.mp4", "[ABF-348][maker] title-4k.nfo", None),
     ("jellyfin", False, True): ("[ABF-348][maker] title-cd1.mp4", "[ABF-348][maker] title-cd1.nfo", None),
     ("jellyfin", False, False): ("[ABF-348][maker] title.mp4", "[ABF-348][maker] title.nfo", None),
 }
+
+
+def test_second_version_keeps_shared_sidecars(tmp_path):
+    """off 模式：夾內已有同作品的版本與共用的 {num}.nfo／{num}.jpg → 再匯入一個版本不覆寫它們。"""
+    for name, data in [
+        ("[ABF-348][maker] title.mp4", b"orig"),
+        ("ABF-348.nfo", b"<movie><title>hand edited</title><user_tag>mine</user_tag></movie>"),
+        ("ABF-348.jpg", b"orig-cover"),
+    ]:
+        (tmp_path / name).write_bytes(data)
+    src = tmp_path / "ABF-348-LTX.mp4"
+    src.write_bytes(b"src-ltx")
+    cover_src = tmp_path / "upload.jpg"
+    cover_src.write_bytes(b"new-cover")
+    result = organize_file(str(src), _make_metadata(), _make_config("off", True), uploaded_cover=str(cover_src))
+    assert result["success"] is True, result
+    assert os.path.basename(result["new_filename"]) == "[ABF-348][maker] title-LTX.mp4"
+    assert (tmp_path / "[ABF-348][maker] title-LTX.mp4").read_bytes() == b"src-ltx"
+    assert (tmp_path / "ABF-348.nfo").read_bytes() == b"<movie><title>hand edited</title><user_tag>mine</user_tag></movie>"
+    assert (tmp_path / "ABF-348.jpg").read_bytes() == b"orig-cover"
+    assert os.path.basename(result["nfo_path"]) == "ABF-348.nfo"
+    assert os.path.basename(result["cover_path"]) == "ABF-348.jpg"
+
+
+def test_reorganize_in_place_still_rewrites_shared_sidecars(tmp_path):
+    """原地重新整理（檔案沒搬）照舊覆寫 NFO，即使夾內另有同作品的版本。"""
+    (tmp_path / "[ABF-348][maker] title-LTX.mp4").write_bytes(b"other")
+    (tmp_path / "ABF-348.nfo").write_bytes(b"<movie><title>old</title></movie>")
+    src = tmp_path / "[ABF-348][maker] title.mp4"
+    src.write_bytes(b"orig")
+    result = organize_file(str(src), _make_metadata(), _make_config("off", True))
+    assert result["success"] is True, result
+    assert os.path.basename(result["new_filename"]) == "[ABF-348][maker] title.mp4"
+    assert b"<title>old</title>" not in (tmp_path / "ABF-348.nfo").read_bytes()
 
 
 @pytest.mark.parametrize("external_manager", ["off", "jellyfin"])
@@ -105,8 +139,9 @@ def test_i_org_7_marker_import_matrix(tmp_path, case):
         assert result["success"] is True, result
         assert os.path.basename(result["new_filename"]) == "[ABF-348][maker] title-LTX.mp4"
         assert (tmp_path / "[ABF-348][maker] title-LTX.mp4").exists()
-        assert (tmp_path / "[ABF-348][maker] title-LTX.nfo").exists()
-        assert (tmp_path / "[ABF-348][maker] title-LTX.jpg").exists()
+        # off 模式 sidecar 依番號命名；既有版本那組同名 sidecar 不動
+        assert (tmp_path / "ABF-348.nfo").exists()
+        assert (tmp_path / "ABF-348.jpg").exists()
         assert existing.read_bytes() == orig_video
         assert existing_nfo.read_bytes() == orig_nfo
         assert existing_cover.read_bytes() == orig_cover
