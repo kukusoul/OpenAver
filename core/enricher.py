@@ -1064,8 +1064,9 @@ def fetch_samples_only(
     file_path: str,
     number: str,
     path_mappings: dict = None,
+    source: str = "auto",
 ) -> EnrichResult:
-    """只補抓劇照：呼叫 scraper → 下載 extrafanart → 更新 DB sample_images。
+    """只補抓劇照：呼叫指定 scraper → 下載 extrafanart → 更新 DB sample_images。
     不寫 NFO / cover / 其他欄位。
     """
     _empty = EnrichResult(
@@ -1089,7 +1090,12 @@ def fetch_samples_only(
         _empty.error = "檔案不存在"
         return _empty
 
-    meta = search_jav_first_with(number, lambda c: bool(c.get("sample_images")))
+    if source == "auto":
+        # 自動：照來源順序、第一家有劇照就停（main 的補劇照規則）
+        meta = search_jav_first_with(number, lambda c: bool(c.get("sample_images")))
+    else:
+        # 指定來源：只問那一家
+        meta = search_jav(number, source=source, javbus_lang=None)
     if not meta:
         logger.warning("[fetch_samples_only] 找不到資料: %s", number)
         _empty.error = f"找不到 {number} 的資料"
