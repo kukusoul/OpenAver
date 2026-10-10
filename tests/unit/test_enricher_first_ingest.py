@@ -22,6 +22,7 @@ def test_first_ingest_sidecar_skipped_when_nfo_exists(tmp_path, with_nfo):
         assert meta['title'] == 'SITE-TITLE-PLACEHOLDER'
         assert 'original_title' not in meta
     else:
+        # 來源檔名中文提取已停用：首次入庫仍成立，但片名維持刮削原文、不寫 original_title
         assert result is True
-        assert meta['title'] == '我的中文標題'
-        assert meta['original_title'] == 'SITE-TITLE-PLACEHOLDER'
+        assert meta['title'] == 'SITE-TITLE-PLACEHOLDER'
+        assert 'original_title' not in meta

@@ -1462,7 +1462,7 @@ def organize_file(  # noqa: C901 — 整理主流程；Phase 2（110b）會在�
     # 外部管理器模式（單一來源，早偵測層；CD-72b-T5）
     ext_mode = config.get('external_manager', 'off')
 
-    # 偵測 VR cluster：供檔名組裝段與 NFO 呼叫使用，標題三段規則見 pick_filename_title
+    # 偵測 VR cluster（CD-68-5/6/7）：算一次，作用域涵蓋組裝段與 nfo 呼叫（GA）
     vr_cluster = _detect_vr_cluster(original_filename)
     vr_tail = f'_{vr_cluster}' if vr_cluster else ''
 
@@ -1473,19 +1473,14 @@ def organize_file(  # noqa: C901 — 整理主流程；Phase 2（110b）會在�
     # 準備格式化資料
     actors = metadata.get('actors', [])
 
-    # 標題優先順序：翻譯 > 檔名提取 > 日文原始
-    original_title = metadata.get('title', '')  # 日文原始標題
-    translated_title = metadata.get('translated_title', '')  # LLM 翻譯/優化的標題
-    extracted_title = None if metadata.get('manual_entry') else pick_filename_title(original_filename, number, actors, metadata, config)
+    # 標題優先順序：翻譯 > 刮削原文（來源檔名中文提取已停用，不再當 fallback）
+    original_title = metadata.get('title', '')  # 刮削原文標題
+    translated_title = metadata.get('translated_title', '')  # LLM 翻譯/手改的標題
 
     # 決定最終使用的標題
     if translated_title:
         title = translated_title
         result['title_source'] = 'translated'
-    elif extracted_title:
-        title = extracted_title
-        result['title_source'] = 'extracted'
-        result['extracted_title'] = extracted_title
     else:
         title = original_title
         result['title_source'] = 'original'

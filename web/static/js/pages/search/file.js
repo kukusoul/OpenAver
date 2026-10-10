@@ -173,8 +173,9 @@ function extractChineseTitle(filename, number, actors = []) {
     return null;
 }
 
-function fileChineseTitle(file, candidate) {
-    return extractChineseTitle(file.filename, file.number, candidate?.actors || []);
+// 已停用：不再從來源檔名提取中文片名（標題只用 translated_title > 刮削原文，與後端 organize_file 一致）
+function fileChineseTitle() {
+    return null;
 }
 
 /**

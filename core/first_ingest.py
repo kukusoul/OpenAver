@@ -2,8 +2,6 @@
 from dataclasses import dataclass
 from typing import Callable
 
-from core.organizer import _strip_num_prefixes, pick_filename_title
-
 
 @dataclass(frozen=True)
 class FirstIngest:
@@ -27,7 +25,5 @@ def pick_title(
     maker: str,
     scraper_cfg: dict,
 ) -> tuple:
-    picked = pick_filename_title(filename, number, actors, {'maker': maker}, scraper_cfg)
-    if picked:
-        return _strip_num_prefixes(picked, number), site_title
+    """來源檔名中文提取已停用：首次入庫一律用刮削原文當片名（翻譯由 on_done 之後補上）。"""
     return site_title, ''
