@@ -75,10 +75,29 @@ def _write_nfo(
             except Exception as e:
                 logger.warning("[user-tags] 唯讀輸出夾 NFO 寫入失敗（忽略）: %s", e)
     else:
+        # 非唯讀走 tag_nfo_candidates 依序試寫：DB nfo_path → 同 stem → {number}.nfo →
+        # 同目錄唯一 *.nfo（修「預設 nfo_format={num} 但只猜同 stem」的 miss 靜默失敗）。
+        # nfo_writer 對不存在路徑回 False 無副作用，第一個 True 即停；
+        # 例外（極少，exists 後權限翻轉）即停，避免把同一組 tags 寫進兩份 NFO。
+        from core.nfo_updater import tag_nfo_candidates
+        from core.scrapers.utils import extract_number
         try:
-            nfo_path = str(Path(local_fs_path).with_suffix(".nfo"))
-            nfo_exists = Path(nfo_path).exists()
-            nfo_updated = nfo_writer(nfo_path, merged)
+            number = video.number or extract_number(Path(local_fs_path).name) or ""
+            candidates = tag_nfo_candidates(
+                local_fs_path,
+                db_nfo_uri=video.nfo_path or "",
+                number=number,
+                path_mappings=path_mappings,
+            )
+            nfo_exists = any(Path(p).exists() for p in candidates)
+            for nfo_path in candidates:
+                try:
+                    if nfo_writer(nfo_path, merged):
+                        nfo_updated = True
+                        break
+                except Exception as e:
+                    logger.warning("[user-tags] NFO 寫入失敗（忽略）: %s", e)
+                    break
         except Exception as e:
             logger.warning("[user-tags] NFO 寫入失敗（忽略）: %s", e)
     return nfo_updated, nfo_exists

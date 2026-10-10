@@ -753,6 +753,7 @@ _TOOLS: list[dict] = [
             "work_user_tags": "[string] — 寫完後整部作品各版本的標籤聯集",
             "nfo_updated": "boolean — NFO 是否同步更新",
             "readonly_no_output": "boolean — 唯讀來源的片，這次沒有任何 NFO 被更新時為 true（標籤已存進 DB，但媒體伺服器讀到的 NFO 沒變：可能是還沒產出輸出夾、或那份 NFO 讀不到／壞掉）。一般片恆為 false",
+            "nfo_write_blocked": "boolean — 找到 NFO 但寫入失敗時為 true（標籤只進 DB）",
         },
         "side_effect": True,
         "confirmation_required": False,

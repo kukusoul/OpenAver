@@ -743,7 +743,8 @@ def post_user_tags(request: UserTagsRequest) -> dict:
     資料流：
     0. 解析路徑（canonical URI + local FS path）
     1. get_by_path；不存在 → 自動建立 stub（Search 拖入未掃描）
-    2. 請求檔先 apply_user_tags（鎖內：合併→DB→NFO→導出旗標；可選 ai_tagged）；
+    2. 請求檔先 apply_user_tags（鎖內：合併→DB→NFO→導出旗標；可選 ai_tagged；
+       非唯讀 NFO 走 tag_nfo_candidates 依序試寫）；
        失敗＝整個請求照今天回 {success: False, error}、不 fan-out
     3. 手動加刪（ai_tagged 為假）才 fan-out：resolve_work → 對代表段中不等於請求檔的
        每個 path 各呼叫一次 apply_user_tags(add, remove, ai_tagged=False)；

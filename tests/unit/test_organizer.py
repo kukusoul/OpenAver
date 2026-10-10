@@ -1105,6 +1105,7 @@ class TestGenerateNfoNoUnescapedInterpolation:
         "plot_block": (1, "預組 XML 片段，內容由 _plot_block 組裝時已 html.escape(summary／original_summary)"),
         "external_block": (1, "預組 XML 片段，內容組裝時已 html.escape"),
         "title_record_block": (1, "預組 XML 片段，內容組裝時已 html.escape(display_title)／html.escape(_t)"),
+        "user_tag_block": (1, "預組 XML 片段，內容組裝時已逐條 html.escape(ut)"),
         "e": (0, "logger.error 已搬到 _land_nfo，例外訊息不進 XML"),
     }
 
