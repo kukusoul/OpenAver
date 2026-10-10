@@ -28,7 +28,8 @@ def test_manual_entry_title_beats_filename_extraction(tmp_path):
     assert "手動標題" in r["new_filename"] and "複製" not in r["new_filename"]
     assert r["title_source"] == "original"
 
+    # 來源檔名中文提取已停用：沒有 manual_entry 也不取檔名片段，標題走刮削原文
     r = _run(tmp_path, "plain", {})
     assert r["success"]
-    assert "複製" in r["new_filename"]
-    assert r["title_source"] == "extracted"
+    assert "手動標題" in r["new_filename"] and "複製" not in r["new_filename"]
+    assert r["title_source"] == "original"
