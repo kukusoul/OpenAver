@@ -1,8 +1,31 @@
 """Scraper 資料模型"""
+import html
+import re
 from typing import Optional
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from core.proxy_policy import ProxySettings
+
+_BR_RE = re.compile(r'<\s*br\s*/?\s*>', re.IGNORECASE)
+_BLOCK_END_RE = re.compile(r'<\s*/\s*(?:p|div|li)\s*>', re.IGNORECASE)
+# 只認真正的標籤形狀（<英文字母開頭…>）；「<完全主観>」「<3」這類內文不算
+_TAG_RE = re.compile(r'</?[a-zA-Z][a-zA-Z0-9]*(?:\s[^<>]*)?/?>')
+
+
+def summary_plain_text(value):
+    """站台給的簡介常是 HTML 片段（DMM 用 <br> 換行）→ 純文字。
+
+    <br>／段落結尾換成換行，其餘標籤去掉，HTML 實體還原，連續空行收成一個。
+    沒有標籤也沒有實體的文字原樣回傳；非字串也原樣回傳（交給 pydantic 驗證）。
+    """
+    if not isinstance(value, str) or ('<' not in value and '&' not in value):
+        return value
+    text = _BLOCK_END_RE.sub('\n', _BR_RE.sub('\n', value))
+    text = html.unescape(_TAG_RE.sub('', text)).replace('\xa0', ' ')
+    if text == value:
+        return value
+    lines = [line.strip() for line in text.replace('\r\n', '\n').replace('\r', '\n').split('\n')]
+    return re.sub(r'\n{3,}', '\n\n', '\n'.join(lines)).strip()
 
 
 class Actress(BaseModel):
@@ -42,6 +65,12 @@ class Video(BaseModel):
 
     # 簡介欄（僅供 NFO，排除於 to_legacy_dict，US7 硬契約）
     summary: str = Field(default='', description="簡介（僅供 NFO，排除於 to_legacy_dict）")
+
+    @field_validator('summary', mode='before')
+    @classmethod
+    def _summary_as_plain_text(cls, value):
+        # 所有來源（各站 scraper、metatube mapper、自訂來源）都經這裡建 Video，在這一層統一清掉 HTML
+        return summary_plain_text(value)
 
     # 站方連結代號段（175c：僅 javbus 詳情解析填，供實體清單守衛比對）；不輸出到 to_legacy_dict
     entity_ids: dict[str, list[str]] = Field(
