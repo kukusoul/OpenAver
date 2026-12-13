@@ -200,7 +200,7 @@ def _serialize_work_versions(work, path_mappings, enabled, probe_of, prefixes=No
     D2 欄位（`borrowed_from` 記來源 `members[0].path`）；其餘維持自己的。
     `size`／`mtime`／探針衍生鍵等永遠是自己的，不沿用。只顯示：不寫 DB、不寫檔。
     多版本的每個版本都帶作品層 `user_rating`／`user_tags` 聯集與 `version_kinds`。
-    單版本：原輸出 ＋ `borrowed_from: ''`，不算 kinds、不排序、不改既有鍵的值。
+    單版本：原輸出 ＋ `borrowed_from: ''` ＋ `version_kinds`（fork：單一檔案也顯示膠囊），不排序、不改既有鍵的值。
     """
     from core.source_reachability import owning_source_index
 
@@ -211,6 +211,8 @@ def _serialize_work_versions(work, path_mappings, enabled, probe_of, prefixes=No
         first_path = work.versions[0].members[0].path
         item = _serialize_group(work.versions[0], path_mappings, enabled, probe=probe_of(first_path), cover_sig=sig_of(first_path) if sig_of else None, encode=encode)
         item["borrowed_from"] = ""
+        # fork：燈箱在單一檔案時也顯示版本膠囊（等級＋類型），所以單版本也要帶 version_kinds
+        item["version_kinds"] = list(version_kinds(os.path.basename(uri_to_local_fs_path(first_path, path_mappings)), firsts[0].tags or []))
         return [item]
     bases = [_serialize_group(g, path_mappings, enabled, probe=probe_of(g.members[0].path), cover_sig=sig_of(g.members[0].path) if sig_of else None, encode=encode) for g in work.versions]
     source = bases[work.data_source] if work.data_source is not None else None

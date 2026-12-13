@@ -919,7 +919,7 @@ _TOOLS: list[dict] = [
                     "source_duration": "integer | null — 來源片長（分鐘，NFO／刮削值）",
                     "versions": "array — 單版本為空陣列；多版本列出每個版本、預設版本在 [0]，頂層＝預設版本",
                     "borrowed_from": "string — 空字串＝自己有資料；非空＝片名／女優／封面等沿用自該 path",
-                    "version_kinds": "array — 只在多版本時出現；subtitle／cracked／ltx／leaked，空陣列＝原版",
+                    "version_kinds": "array — 每個版本都有（單一檔案也有）；subtitle／cracked／ltx／leaked，空陣列＝原版",
                 },
             },
         },

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    normalizeWorkItem, versionsOf, pickDisplayVersion, sortSource, workMtime, refreshRoute, applyWorkUpdate, versionCapsules, sameNumber,
+    normalizeWorkItem, versionsOf, pickDisplayVersion, sortSource, workMtime, refreshRoute, applyWorkUpdate, versionCapsules, sameNumber, capsuleText,
 } from '../work-versions.js';
 
 const ver = (path, o) => ({ path, title: 'T-' + path, mtime: 0, resolution_tier: 'FHD', cover_url: '/c?p=' + path, ...o });
@@ -136,4 +136,11 @@ test('sameNumber: 番號大小寫／前後空白不同也算同一部、不同�
     // 查找語意：牆上同號取第一個（find 順序不變）
     const list = [{ number: 'XYZ-9' }, { number: 'abc-123', path: 'a' }, { number: 'ABC-123', path: 'b' }];
     assert.equal(list.find((v) => sameNumber(v.number, 'ABC-123')).path, 'a');
+});
+
+test('capsuleText: 單顆膠囊 ＝ 等級＋類型；沒有類型是原版，沒有等級只剩類型（燈箱單一檔案也顯示膠囊用）', () => {
+    assert.equal(capsuleText(ver('A-LTX.mp4', { resolution_tier: '4K', version_kinds: ['ltx'] }), kindName, t), '4K LTX');
+    assert.equal(capsuleText(ver('A.mp4', { version_kinds: [] }), kindName, t), 'FHD 原版');
+    assert.equal(capsuleText({ path: 'B.mp4' }, kindName, t), '原版');
+    assert.equal(capsuleText(ver('A-C.mkv', { resolution_tier: '', version_kinds: ['subtitle', 'ltx'] }), kindName, t), '中字 LTX');
 });

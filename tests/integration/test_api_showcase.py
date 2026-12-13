@@ -114,6 +114,8 @@ class TestShowcaseResponseShape:
             "media_duration_min", "source_duration", "versions", "borrowed_from", "tags_display",
             # 掃描配到的 NFO（nfo_format 可讓 NFO 不跟影片同名；版本分組的第二把鑰匙）
             "nfo_path",
+            # 單一檔案也顯示版本膠囊，所以單版本也帶 version_kinds
+            "version_kinds",
         }
         video_dir = tmp_path / "videos"
         video_dir.mkdir()

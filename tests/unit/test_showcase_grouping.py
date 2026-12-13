@@ -200,6 +200,7 @@ class TestAC4BaselineFixtureComparison:
                     "resolution_tier", "media_width", "media_height", "media_codec",
                     "media_duration_min", "source_duration", "versions", "borrowed_from", "tags_display",
                     "nfo_path",
+                    "version_kinds",  # 單一檔案也顯示版本膠囊，單版本也帶
                 }
             )
             assert not extra_keys, f"多出非預期 key: {extra_keys}（path={path}）"

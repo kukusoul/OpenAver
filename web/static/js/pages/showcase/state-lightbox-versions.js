@@ -7,17 +7,17 @@
  */
 
 import { _coverBadgeRules } from '@/showcase/state-base.js';
-import { versionsOf, versionCapsules } from './work-versions.js';
+import { versionsOf, versionCapsules, capsuleText } from './work-versions.js';
 import { bandParts, formatRuntime } from './lbx-logic.js';
 
 export function stateLightboxVersions() {
     return {
-        // 多版本 → 該作品全部版本（預設在 [0]）；單版本／空 → []（膠囊列不顯示）
+        // 該作品全部版本（預設在 [0]）；單一檔案也回那一顆（fork：只有一個檔案時照樣顯示膠囊，
+        // 看得到等級＋類型，hover 看得到檔名；upstream 是單版本回 [] 不顯示）。沒有燈箱影片 → []
         lbVersions() {
             const cur = this.currentLightboxVideo;
             if (!cur) return [];
-            const list = versionsOf(cur);
-            return list.length > 1 ? list : [];
+            return versionsOf(cur);
         },
 
         // 與 lbVersions() 同序同長的膠囊文字。類型名取封面標章 manifest 的 display_name（不受標章開關影響）；
@@ -27,7 +27,11 @@ export function stateLightboxVersions() {
                 const rule = _coverBadgeRules.find((r) => r && r.id === id);
                 return (rule && rule.display_name) || id;
             };
-            return versionCapsules(this.currentLightboxVideo, kindName, window.t, (b) => this.formatSize(b));
+            const cur = this.currentLightboxVideo;
+            const vs = versionsOf(cur);
+            // 單一檔案：versionCapsules 維持「單版本回 []」（刪除／進階編輯的標題靠它），這裡自己補那一顆
+            if (vs.length === 1) return [capsuleText(vs[0], kindName, window.t)];
+            return versionCapsules(cur, kindName, window.t, (b) => this.formatSize(b));
         },
 
         // 199a-T2：封面規格帶項目（等級 · 編碼 · 實際片長 · 大小）；純函式在 lbx-logic.js，這裡只接資料

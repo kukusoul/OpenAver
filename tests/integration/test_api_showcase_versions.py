@@ -173,7 +173,7 @@ def test_versions_collapse_into_one_work(client, works_lib, mocker):
     solo = next(v for v in data["videos"] if v["path"] == works_lib["solo_uri"])
     assert solo["versions"] == []
     assert solo["borrowed_from"] == ""
-    assert "version_kinds" not in solo
+    assert solo["version_kinds"] == []  # 單一檔案也顯示版本膠囊（原版），所以單版本也帶這個鍵
 
 
 def test_work_level_rating_and_tags_union(client, works_lib, mocker):
